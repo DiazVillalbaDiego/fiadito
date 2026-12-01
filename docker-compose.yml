@@ -1,0 +1,14 @@
+# Base de datos local para desarrollo (PostgreSQL 18)
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: fiadito
+      POSTGRES_USER: fiadito
+      POSTGRES_PASSWORD: fiadito_local
+    ports:
+      - "5432:5432"
+    volumes:
+      - fiadito-data:/var/lib/postgresql
+volumes:
+  fiadito-data:

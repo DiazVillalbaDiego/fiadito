@@ -1,0 +1,13 @@
+# Backend
+backend/target/
+backend/.env
+*.iml
+.idea/
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+# Sistema
+.DS_Store
+Thumbs.db
+.env
