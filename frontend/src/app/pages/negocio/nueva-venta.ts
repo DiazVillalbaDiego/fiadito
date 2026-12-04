@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { API_URL } from '../../core/config';
 import { FechaTrabajoService } from '../../core/fecha-trabajo.service';
 import { ClienteResumen, Item, VentaVista } from '../../core/models';
-import { FechaPipe, MontoPipe, PctPipe, SolesPipe } from '../../core/formato';
+import { DniOcultoPipe, FechaPipe, MontoPipe, PERIODOS, PctPipe, SolesPipe, teaDe } from '../../core/formato';
 import { Ayuda } from '../../shared/ayuda';
 
 interface Linea { item: Item; cantidad: number; }
@@ -13,7 +13,7 @@ interface Linea { item: Item; cantidad: number; }
 /** Pantallas 15 y 16: nueva venta al crédito en dos pasos (cliente e ítems, luego modalidad con vista previa). */
 @Component({
   selector: 'app-nueva-venta',
-  imports: [FormsModule, RouterLink, FechaPipe, MontoPipe, PctPipe, SolesPipe, Ayuda],
+  imports: [FormsModule, RouterLink, DniOcultoPipe, FechaPipe, MontoPipe, PctPipe, SolesPipe, Ayuda],
   template: `
     <header class="titulo">
       <div><h1>Nueva venta · paso {{ paso() }} de 2: {{ paso() === 1 ? 'cliente e ítems' : 'modalidad' }}</h1>
@@ -23,7 +23,7 @@ interface Linea { item: Item; cantidad: number; }
     </header>
     @if (registrada(); as v) {
       <section class="panel">
-        <div class="alerta ok">Venta #{{ v.id }} registrada para {{ v.cliente }} por {{ v.monto | soles: v.moneda }}.</div>
+        <div class="alerta ok">Venta #{{ v.id }} registrada para {{ v.cliente }} por {{ v.monto | soles: v.moneda }} con {{ v.tasaTexto }} ({{ v.teaTexto }}).</div>
         <div class="botones"><a class="btn" [routerLink]="['/negocio/ventas', v.id]">Ver venta</a><button class="btn sec" (click)="reiniciar()">Registrar otra venta</button></div>
       </section>
     } @else {
@@ -33,7 +33,7 @@ interface Linea { item: Item; cantidad: number; }
             <h3>1. Cliente</h3>
             <select [(ngModel)]="idCliente" (ngModelChange)="tocar()">
               <option [ngValue]="null">Elige un cliente…</option>
-              @for (c of clientes(); track c.id) { <option [ngValue]="c.id">{{ c.nombres }} · DNI {{ c.dni }}</option> }
+              @for (c of clientes(); track c.id) { <option [ngValue]="c.id">{{ c.nombres }} · DNI {{ c.dni | dniOculto }}</option> }
             </select>
             <h3>2. Ítems</h3>
             <input class="buscar" placeholder="⌕ Buscar en el catálogo" [(ngModel)]="busqueda" />
@@ -57,6 +57,27 @@ interface Linea { item: Item; cantidad: number; }
               }
             </div>
             @if (!v.todosPermitenCuotas) { <p class="nota">Hay ítems que solo se pueden pagar a fin de mes.</p> }
+            <div class="tasa-venta">
+              <h3>Tasa de esta compra
+                <app-ayuda texto="Viene con la tasa pactada con el cliente. Puedes cambiarla solo para esta compra; no puede pasar la tasa máxima del BCRP." />
+                @if (v.tasaEspecial) { <span class="chip especial">Distinta a la pactada</span> } @else { <span class="chip ok">Tasa pactada</span> }
+              </h3>
+              <div class="fila">
+                <label>Tipo <select [(ngModel)]="tasa.tipoTasa" (ngModelChange)="cambiarTasa()"><option value="EFECTIVA">Efectiva</option><option value="NOMINAL">Nominal</option></select></label>
+                <label>Valor (%) <input type="number" step="0.0000001" min="0" [(ngModel)]="tasa.valor" (change)="cambiarTasa()" /></label>
+                <label>Periodo <select [(ngModel)]="tasa.periodoTasa" (ngModelChange)="cambiarTasa()">@for (p of periodos; track p.valor) { <option [value]="p.valor">{{ p.texto }}</option> }</select></label>
+                @if (tasa.tipoTasa === 'NOMINAL') {
+                  <label>Capitalización <select [(ngModel)]="tasa.capitalizacion" (ngModelChange)="cambiarTasa()">@for (p of periodos; track p.valor) { <option [value]="p.valor">{{ p.texto }}</option> }</select></label>
+                }
+              </div>
+              @if (teaTasa(); as t) {
+                <div class="alerta" [class.ok]="dentroTope(t, v)" [class.error]="!dentroTope(t, v)">
+                  {{ dentroTope(t, v) ? '✓' : '✗' }} Equivale a una TEA de {{ t | pct }}; la tasa máxima del BCRP es {{ v.condiciones.topeTea | pct }}.
+                </div>
+              }
+              <p class="nota">Pactada con el cliente: {{ v.condiciones.tasaPactadaTexto }} ({{ v.condiciones.teaPactadaTexto }}).
+                @if (v.tasaEspecial) { <button class="link" (click)="usarPactada()">Usar la tasa pactada</button> }</p>
+            </div>
             @if (v.modalidad === 'FIN_MES') {
               <div class="alerta info">
                 {{ v.despuesDelCorte ? 'La compra es después del corte, así que pasa al ciclo siguiente.' : 'La compra es antes del corte (' + (v.fechaCorte | fecha) + ' ' + v.horaCorte.substring(0, 5) + ').' }}
@@ -64,8 +85,9 @@ interface Linea { item: Item; cantidad: number; }
               </div>
               <div class="tarjetas">
                 <div class="kpi"><span>Monto</span><b>{{ v.monto | soles: v.moneda }}</b></div>
-                <div class="kpi"><span>Interés estimado al {{ v.fechaPago | fecha }}</span><b>{{ v.interesEstimado | soles: v.moneda }}</b></div>
-                <div class="kpi"><span>Total estimado</span><b>{{ v.totalEstimado | soles: v.moneda }}</b></div>
+                <div class="kpi"><span>Tasa aplicada</span><b>{{ v.tasaTexto }}</b><small>{{ v.teaTexto }} · TED {{ v.ted | pct: 4 }}</small></div>
+                <div class="kpi"><span>Interés estimado al {{ v.fechaPago | fecha }}</span><b>{{ v.interesEstimado | soles: v.moneda }}</b><small>{{ v.diasHastaPago }} días</small></div>
+                <div class="kpi"><span>Total estimado</span><b>{{ v.totalEstimado | soles: v.moneda }}</b><small>con {{ v.tasaTexto }} ({{ v.teaTexto }})</small></div>
               </div>
             } @else {
               <h3>Vista previa del cronograma (método francés)</h3>
@@ -75,6 +97,7 @@ interface Linea { item: Item; cantidad: number; }
                 {{ v.capitalGracia | soles: v.moneda }} antes de calcular la cuota.
               </div>
               <div class="tarjetas">
+                <div class="kpi"><span>Tasa aplicada</span><b>{{ v.tasaTexto }}</b><small>{{ v.teaTexto }}</small></div>
                 <div class="kpi"><span>TEM</span><b>{{ v.tem | pct: 4 }}</b></div>
                 <div class="kpi"><span>Cuota</span><b>{{ v.cuota | soles: v.moneda }}</b></div>
                 <div class="kpi"><span>TCEA</span><b>{{ v.tcea | pct }}</b></div>
@@ -149,6 +172,9 @@ export class NuevaVenta implements OnInit {
   modalidad = 'FIN_MES';
   nCuotas = 3;
   fechaHora = '';
+  readonly periodos = PERIODOS;
+  tasa = { tipoTasa: 'EFECTIVA', valor: null as number | null, periodoTasa: 'ANUAL', capitalizacion: 'DIARIA' };
+  tasaPropia = false;
 
   readonly total = computed(() => Math.round(this.lineas().reduce((s, l) => s + l.item.precioCredito * l.cantidad, 0) * 100) / 100);
 
@@ -200,18 +226,43 @@ export class NuevaVenta implements OnInit {
   }
 
   private cuerpo() {
+    const propia = this.tasaPropia && this.tasa.valor;
     return {
       idCliente: this.idCliente,
       items: this.lineas().map((l) => ({ idItem: l.item.id, cantidad: l.cantidad })),
       modalidad: this.modalidad,
       nCuotas: this.modalidad === 'CUOTAS' ? this.nCuotas : null,
-      fechaHora: this.fechaHora.length === 16 ? `${this.fechaHora}:00` : this.fechaHora
+      fechaHora: this.fechaHora.length === 16 ? `${this.fechaHora}:00` : this.fechaHora,
+      tipoTasa: propia ? this.tasa.tipoTasa : null,
+      valorTasa: propia ? (this.tasa.valor ?? 0) / 100 : null,
+      periodoTasa: propia ? this.tasa.periodoTasa : null,
+      capitalizacion: propia && this.tasa.tipoTasa === 'NOMINAL' ? this.tasa.capitalizacion : null
     };
   }
 
   continuar(): void {
     this.modalidad = 'FIN_MES';
+    this.tasaPropia = false;
     this.simular(() => this.paso.set(2));
+  }
+
+  /** La tasa se cambió a mano: se usa solo en esta compra. */
+  cambiarTasa(): void {
+    this.tasaPropia = true;
+    this.simular();
+  }
+
+  usarPactada(): void {
+    this.tasaPropia = false;
+    this.simular();
+  }
+
+  teaTasa(): number | null {
+    return teaDe(this.tasa.tipoTasa, this.tasa.valor, this.tasa.periodoTasa, this.tasa.capitalizacion);
+  }
+
+  dentroTope(tea: number, v: VentaVista): boolean {
+    return v.condiciones.topeTea === null || tea <= v.condiciones.topeTea + 1e-9;
   }
 
   simular(despues?: () => void): void {
@@ -219,6 +270,10 @@ export class NuevaVenta implements OnInit {
     this.http.post<VentaVista>(`${API_URL}/negocio/ventas/simular`, this.cuerpo()).subscribe({
       next: (v) => {
         this.vista.set(v);
+        if (!this.tasaPropia && v.tasa) {
+          this.tasa = { tipoTasa: v.tasa.tipoTasa, valor: +(v.tasa.valorTasa * 100).toFixed(7), periodoTasa: v.tasa.periodoTasa,
+            capitalizacion: v.tasa.capitalizacion ?? 'DIARIA' };
+        }
         if (this.modalidad === 'CUOTAS' && this.nCuotas > v.maxMeses) this.nCuotas = v.maxMeses;
         despues?.();
       },
@@ -240,6 +295,7 @@ export class NuevaVenta implements OnInit {
     this.vista.set(null);
     this.lineas.set([]);
     this.paso.set(1);
+    this.tasaPropia = false;
     this.fechaHora = this.ahora();
     this.router.navigate(['/negocio/nueva-venta']);
   }

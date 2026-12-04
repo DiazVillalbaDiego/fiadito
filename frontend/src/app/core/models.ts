@@ -49,12 +49,14 @@ export interface Condicion {
   moneda: string; limiteCredito: number; maxMeses: number; diaCorte: number; horaCorte: string; diaPago: number;
   tasaTexto: string; teaTexto: string; tasaMorTexto: string;
 }
+export interface Consentimiento { tratamiento: string | null; confidencialidad: string | null; almacenamiento: string | null; }
 export interface ClienteDetalle {
   id: number; dni: string; nombres: string; telefono: string | null; correo: string | null; direccion: string;
-  distrito: string; aceptaPolitica: boolean; fechaConsentimiento: string; estado: string; tieneAcceso: boolean;
+  distrito: string; aceptaPolitica: boolean; fechaConsentimiento: string; consentimiento: Consentimiento;
+  estado: string; tieneAcceso: boolean;
   condicion: Condicion; deuda: number; disponible: number; proximoPago: string | null; proximoTotal: number | null;
   situacion: string; diasMora: number;
-  compras: { id: number; fechaHora: string; descripcion: string; modalidad: string; nCuotas: number; monto: number; fechaPago: string; estado: string }[];
+  compras: VentaFila[];
   estados: { id: number; fechaCorte: string; fechaPago: string; total: number; estado: string }[];
   pagos: { id: number; fechaReal: string; fechaCorte: string; diasMora: number; total: number }[];
 }
@@ -72,9 +74,32 @@ export interface VentaVista {
   monto: number; limite: number; deudaActual: number | null; disponible: number | null; disponibleDespues: number | null;
   modalidad: string; nCuotas: number; maxMeses: number; todosPermitenCuotas: boolean; fechaCorte: string; horaCorte: string;
   fechaPago: string; despuesDelCorte: boolean; tasaTexto: string; ted: number; tem: number; teaTexto: string;
+  tasaEspecial: boolean; tasa: TasaVenta | null; condiciones: CondicionesVenta;
   diasHastaPago: number | null; interesEstimado: number | null; totalEstimado: number | null;
   diasGracia: number | null; capitalGracia: number | null; cuota: number | null; tcea: number | null;
-  cronograma: FilaCronograma[]; estado: string | null;
+  cronograma: FilaCronograma[]; capitalPendiente: number; totalPrepagado: number; prepagos: PrepagoFila[];
+  estado: string | null;
+}
+export interface TasaVenta { tipoTasa: string; valorTasa: number; periodoTasa: string; capitalizacion: string | null; }
+export interface CondicionesVenta {
+  tasaPactadaTexto: string; teaPactadaTexto: string; tasaMorTexto: string; diaCorte: number; diaPago: number; topeTea: number | null;
+}
+export interface ItemComprado { nombre: string; cantidad: number; unidad: string; precioUnitario: number; subtotal: number; }
+export interface VentaFila {
+  id: number; fechaHora: string; idCliente: number; cliente: string; descripcion: string; items: ItemComprado[];
+  modalidad: string; nCuotas: number; cuotasPagadas: number; monto: number; tasaTexto: string; teaTexto: string;
+  tasaEspecial: boolean; cuota: number | null; interes: number; total: number; prepagado: number; porPagar: number;
+  fechaCorte: string; fechaPago: string; estado: string;
+}
+export interface PrepagoFila {
+  id: number; fechaReal: string; monto: number; interes: number; capital: number; saldoDespues: number; efecto: string;
+  cuotasAntes: number | null; cuotasDespues: number | null; cuotaAntes: number | null; cuotaDespues: number | null;
+}
+export interface PrepagoVista {
+  idVenta: number; modalidad: string; moneda: string; fechaReal: string; dias: number; capitalBase: number; interes: number;
+  deuda: number; monto: number; capital: number; saldoDespues: number; efecto: string;
+  cuotasAntes: number | null; cuotasDespues: number | null; cuotaAntes: number | null; cuotaDespues: number | null;
+  ahorro: number; cronograma: FilaCronograma[]; idPrepago: number | null;
 }
 
 export interface EstadoResumen {

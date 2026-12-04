@@ -19,6 +19,7 @@ const MENUS: Record<string, Opcion[]> = {
     { ruta: '/negocio/clientes', icono: '◉', texto: 'Clientes' },
     { ruta: '/negocio/catalogo', icono: '▤', texto: 'Catálogo' },
     { ruta: '/negocio/nueva-venta', icono: '+', texto: 'Nueva venta' },
+    { ruta: '/negocio/ventas', icono: '▥', texto: 'Ventas' },
     { ruta: '/negocio/estados-cuenta', icono: '≡', texto: 'Estados de cuenta' },
     { ruta: '/negocio/pagos', icono: '$', texto: 'Pagos' },
     { ruta: '/negocio/configuracion', icono: '⚙', texto: 'Configuración' }

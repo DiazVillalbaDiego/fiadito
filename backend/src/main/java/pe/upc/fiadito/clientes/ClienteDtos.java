@@ -1,6 +1,7 @@
 package pe.upc.fiadito.clientes;
 
 import jakarta.validation.constraints.*;
+import pe.upc.fiadito.ventas.VentaDtos.VentaFila;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,8 +24,9 @@ public final class ClienteDtos {
             @Email(message = "El correo no es válido") @Size(max = 100) String correo,
             @NotBlank(message = "Ingresa la dirección") @Size(max = 150) String direccion,
             @NotBlank(message = "Elige el distrito") String distrito,
-            boolean aceptaPolitica,
-            boolean autorizaDatos,
+            boolean aceptaTratamiento,
+            boolean aceptaConfidencialidad,
+            boolean aceptaAlmacenamiento,
             @NotBlank(message = "Elige el tipo de tasa") String tipoTasa,
             @NotNull(message = "Ingresa el valor de la tasa") @DecimalMin(value = "0.0", inclusive = false, message = "La tasa debe ser mayor que cero") BigDecimal valorTasa,
             @NotBlank(message = "Elige el periodo de la tasa") String periodoTasa,
@@ -56,21 +58,21 @@ public final class ClienteDtos {
                             int diaPago, String tasaTexto, String teaTexto, String tasaMorTexto) {
     }
 
-    public record CompraFila(Long id, LocalDateTime fechaHora, String descripcion, String modalidad, int nCuotas,
-                             BigDecimal monto, LocalDate fechaPago, String estado) {
-    }
-
     public record EstadoFila(Long id, LocalDate fechaCorte, LocalDate fechaPago, BigDecimal total, String estado) {
     }
 
     public record PagoFila(Long id, LocalDate fechaReal, LocalDate fechaCorte, int diasMora, BigDecimal total) {
     }
 
+    /** Las tres autorizaciones de datos personales (Ley N° 29733) con la fecha en que se dieron. */
+    public record Consentimiento(LocalDateTime tratamiento, LocalDateTime confidencialidad, LocalDateTime almacenamiento) {
+    }
+
     public record ClienteDetalle(Long id, String dni, String nombres, String telefono, String correo, String direccion,
                                  String distrito, boolean aceptaPolitica, LocalDateTime fechaConsentimiento,
-                                 String estado, boolean tieneAcceso, Condicion condicion,
+                                 Consentimiento consentimiento, String estado, boolean tieneAcceso, Condicion condicion,
                                  BigDecimal deuda, BigDecimal disponible, LocalDate proximoPago, BigDecimal proximoTotal,
                                  String situacion, int diasMora,
-                                 List<CompraFila> compras, List<EstadoFila> estados, List<PagoFila> pagos) {
+                                 List<VentaFila> compras, List<EstadoFila> estados, List<PagoFila> pagos) {
     }
 }

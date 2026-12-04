@@ -8,9 +8,7 @@ import pe.upc.fiadito.clientes.ClienteDtos.*;
 import pe.upc.fiadito.estadoscuenta.EstadoCuenta;
 import pe.upc.fiadito.estadoscuenta.EstadoCuentaRepository;
 import pe.upc.fiadito.finanzas.Fechas;
-import pe.upc.fiadito.finanzas.Periodo;
 import pe.upc.fiadito.finanzas.TasaPactada;
-import pe.upc.fiadito.finanzas.TasaPactada.TipoTasa;
 import pe.upc.fiadito.finanzas.Tasas;
 import pe.upc.fiadito.iam.CorreoService;
 import pe.upc.fiadito.iam.PoliticaClave;
@@ -28,7 +26,9 @@ import pe.upc.fiadito.shared.Reloj;
 import pe.upc.fiadito.tiendas.Tienda;
 import pe.upc.fiadito.tiendas.TiendaRepository;
 import pe.upc.fiadito.tiendas.ZonaInfluenciaRepository;
+import pe.upc.fiadito.ventas.VentaDtos.VentaFila;
 import pe.upc.fiadito.ventas.VentaRepository;
+import pe.upc.fiadito.ventas.VentaService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -128,6 +128,7 @@ public class ClienteService {
         c.setTienda(tienda);
         c.setAceptaPolitica(true);
         c.setFechaConsentimiento(reloj.ahora());
+        aplicarConsentimiento(c);
         aplicarDatos(c, req);
         CondicionCredito cc = new CondicionCredito();
         cc.setCliente(c);
@@ -141,7 +142,9 @@ public class ClienteService {
         }
         auditoria.registrar("ALTA_CLIENTE", "CLIENTE", c.getId(), null, AuditoriaService.datos(
                 "dni", c.getDni(), "tasa", TextoTasa.de(cc.tasa()), "limite", cc.getLimiteCredito(),
-                "corte", cc.getDiaCorte(), "pago", cc.getDiaPago(), "consentimiento", c.getFechaConsentimiento()));
+                "corte", cc.getDiaCorte(), "pago", cc.getDiaPago(), "consentimiento", c.getFechaConsentimiento(),
+                "tratamiento", c.getFechaTratamiento(), "confidencialidad", c.getFechaConfidencialidad(),
+                "almacenamiento", c.getFechaAlmacenamiento()));
         return new ClienteGuardado(c.getId(), c.getUsuario() == null ? null : c.getUsuario().getCorreo(), clave);
     }
 
@@ -158,6 +161,7 @@ public class ClienteService {
         if (req.limiteCredito().compareTo(deuda(id)) < 0) {
             throw new NegocioException("El nuevo límite no puede ser menor que la deuda actual del cliente");
         }
+        aplicarConsentimiento(c);
         aplicarDatos(c, req);
         aplicarCondicion(cc, req);
         String clave = null;
@@ -197,23 +201,24 @@ public class ClienteService {
                 cc.getCapitalizacionMor() == null ? null : cc.getCapitalizacionMor().name(), cc.getMoneda().name(),
                 cc.getLimiteCredito(), cc.getMaxMeses(), cc.getDiaCorte(), cc.getHoraCorte(), cc.getDiaPago(),
                 TextoTasa.de(cc.tasa()), "TEA " + TextoTasa.porcentaje(Tasas.anual(cc.tasa())), TextoTasa.de(cc.tasaMoratoria()));
-        List<CompraFila> compras = ventas.findByClienteIdOrderByFechaHoraDesc(c.getId()).stream()
-                .map(v -> new CompraFila(v.getId(), v.getFechaHora(), v.descripcion(), v.getModalidad().name(),
-                        v.getNCuotas(), v.getMontoTotal(), v.getFechaPago(), v.getEstado().name())).toList();
+        List<VentaFila> compras = ventas.findByClienteIdOrderByFechaHoraDesc(c.getId()).stream()
+                .map(VentaService::fila).toList();
         List<EstadoFila> ecs = estados.findByClienteIdOrderByFechaCorteDesc(c.getId()).stream()
                 .map(e -> new EstadoFila(e.getId(), e.getFechaCorte(), e.getFechaPago(), e.getTotal(), e.getEstado().name())).toList();
         List<PagoFila> ps = pagos.findByEstadoCuentaClienteIdOrderByFechaRealDesc(c.getId()).stream()
                 .map(p -> new PagoFila(p.getId(), p.getFechaReal(), p.getEstadoCuenta().getFechaCorte(), p.getDiasMora(), p.getTotal())).toList();
         return new ClienteDetalle(c.getId(), c.getDni(), c.getNombres(), c.getTelefono(), c.getCorreo(), c.getDireccion(),
-                c.getDistrito(), c.isAceptaPolitica(), c.getFechaConsentimiento(), c.getEstado().name(),
+                c.getDistrito(), c.isAceptaPolitica(), c.getFechaConsentimiento(),
+                new Consentimiento(c.getFechaTratamiento(), c.getFechaConfidencialidad(), c.getFechaAlmacenamiento()),
+                c.getEstado().name(),
                 c.getUsuario() != null, condicion, deuda, cc.getLimiteCredito().subtract(deuda),
                 s.proximo() == null ? null : s.proximo().getFechaPago(), s.proximo() == null ? null : s.proximo().getTotal(),
                 s.codigo(), s.diasMora(), compras, ecs, ps);
     }
 
     private void validar(ClienteRequest req, Long idTienda) {
-        if (!req.aceptaPolitica() || !req.autorizaDatos()) {
-            throw new NegocioException("El cliente debe aceptar la Política de Privacidad y autorizar el registro de sus datos (Ley N° 29733)");
+        if (!req.aceptaTratamiento() || !req.aceptaConfidencialidad() || !req.aceptaAlmacenamiento()) {
+            throw new NegocioException("El cliente debe marcar las tres autorizaciones de datos personales (Ley N° 29733)");
         }
         if (req.diaPago() <= req.diaCorte()) {
             throw new NegocioException("El día de pago debe ser posterior al día de corte");
@@ -241,10 +246,21 @@ public class ClienteService {
     }
 
     private static TasaPactada tasa(String tipo, BigDecimal valor, String periodo, String capitalizacion) {
-        TipoTasa t = TipoTasa.valueOf(tipo);
-        Periodo cap = t == TipoTasa.NOMINAL && capitalizacion != null && !capitalizacion.isBlank()
-                ? Periodo.valueOf(capitalizacion) : null;
-        return new TasaPactada(t, valor, Periodo.valueOf(periodo), cap);
+        return TasaPactada.de(tipo, valor, periodo, capitalizacion);
+    }
+
+    /** Guarda la fecha de cada autorización la primera vez que se marca (al editar se conserva la original). */
+    private void aplicarConsentimiento(Cliente c) {
+        var ahora = reloj.ahora();
+        if (c.getFechaTratamiento() == null) {
+            c.setFechaTratamiento(ahora);
+        }
+        if (c.getFechaConfidencialidad() == null) {
+            c.setFechaConfidencialidad(ahora);
+        }
+        if (c.getFechaAlmacenamiento() == null) {
+            c.setFechaAlmacenamiento(ahora);
+        }
     }
 
     private void aplicarDatos(Cliente c, ClienteRequest req) {

@@ -57,6 +57,18 @@ public class Cliente {
     @Column(name = "fecha_consentimiento", nullable = false)
     private LocalDateTime fechaConsentimiento;
 
+    /** Fecha en que autorizó el tratamiento de sus datos personales. */
+    @Column(name = "fecha_tratamiento")
+    private LocalDateTime fechaTratamiento;
+
+    /** Fecha en que aceptó la política de seguridad y confidencialidad de sus datos. */
+    @Column(name = "fecha_confidencialidad")
+    private LocalDateTime fechaConfidencialidad;
+
+    /** Fecha en que autorizó el almacenamiento de sus datos mientras tenga crédito en la tienda. */
+    @Column(name = "fecha_almacenamiento")
+    private LocalDateTime fechaAlmacenamiento;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private EstadoRegistro estado = EstadoRegistro.ACTIVO;

@@ -153,3 +153,25 @@ dl.datos dd { margin: 0; font-weight: 500; }
   .contenido { padding: 0; }
   body { background: #fff; }
 }
+
+/* DNI oculto con botón de ojo */
+.dni { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.ojo { background: none; border: none; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; opacity: .75; }
+.ojo:hover { opacity: 1; }
+.campo-dni { display: flex; gap: 6px; align-items: center; }
+.campo-dni input { flex: 1; }
+
+/* Consentimiento y tasa de la venta */
+.consentimientos { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.tasa-venta { border: 1px dashed var(--borde); border-radius: 10px; padding: 12px; margin: 12px 0; }
+.chip.especial { background: var(--amarillo-claro); color: #9a5b00; }
+
+/* Compras detalladas (dueño y portal del cliente) */
+.compras { display: flex; flex-direction: column; gap: 12px; }
+.compra { border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; background: #fff; }
+.compra-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.compra-cab small { color: var(--gris); display: block; }
+.compra-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 16px; margin: 10px 0 4px; }
+.compra-cifras span { color: var(--gris); font-size: 12px; display: block; }
+.compra-cifras b { font-size: 15px; }
+.compra table { font-size: 13px; }

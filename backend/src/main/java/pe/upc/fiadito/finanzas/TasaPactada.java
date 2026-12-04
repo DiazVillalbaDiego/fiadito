@@ -34,4 +34,18 @@ public record TasaPactada(TipoTasa tipo, BigDecimal valor, Periodo periodo, Peri
     public static TasaPactada nominal(String valor, Periodo periodo, Periodo capitalizacion) {
         return new TasaPactada(TipoTasa.NOMINAL, new BigDecimal(valor), periodo, capitalizacion);
     }
+
+    /** Arma la tasa con los textos que llegan del formulario (la capitalización solo se usa si es nominal). */
+    public static TasaPactada de(String tipo, BigDecimal valor, String periodo, String capitalizacion) {
+        TipoTasa t = TipoTasa.valueOf(tipo);
+        Periodo cap = t == TipoTasa.NOMINAL && capitalizacion != null && !capitalizacion.isBlank()
+                ? Periodo.valueOf(capitalizacion) : null;
+        return new TasaPactada(t, valor, Periodo.valueOf(periodo), cap);
+    }
+
+    /** ¿Es la misma tasa (tipo, valor, periodo y capitalización)? */
+    public boolean igualA(TasaPactada otra) {
+        return otra != null && tipo == otra.tipo && valor.compareTo(otra.valor) == 0 && periodo == otra.periodo
+                && (tipo == TipoTasa.EFECTIVA || capitalizacion == otra.capitalizacion);
+    }
 }

@@ -96,12 +96,12 @@ public class EstadoCuentaService {
         e = estados.save(e);
 
         for (Venta v : compras) {
-            BigDecimal i = InteresFinDeMes.interes(v.getMontoTotal(), v.getTed().doubleValue(),
-                    v.getFechaHora().toLocalDate(), v.getFechaPago());
+            BigDecimal i = InteresFinDeMes.interes(v.capitalPendiente(), v.getTed().doubleValue(),
+                    v.fechaInicioInteres(), v.getFechaPago());
             v.setInteres(i);
             v.setEstadoCuenta(e);
             v.setEstado(EstadoVenta.EN_ESTADO);
-            capital = capital.add(v.getMontoTotal());
+            capital = capital.add(v.capitalPendiente());
             interes = interes.add(i);
         }
         for (Cuota q : cuotasMes) {
@@ -229,8 +229,8 @@ public class EstadoCuentaService {
     }
 
     private static CompraEstado compra(Venta v, BigDecimal interes) {
-        int dias = Fechas.dias360(v.getFechaHora().toLocalDate(), v.getFechaPago());
-        BigDecimal subtotal = interes == null ? v.getMontoTotal() : v.getMontoTotal().add(interes);
-        return new CompraEstado(v.getId(), v.getFechaHora(), v.descripcion(), v.getMontoTotal(), dias, interes, subtotal);
+        int dias = Math.max(0, Fechas.dias360(v.fechaInicioInteres(), v.getFechaPago()));
+        BigDecimal subtotal = interes == null ? v.capitalPendiente() : v.capitalPendiente().add(interes);
+        return new CompraEstado(v.getId(), v.getFechaHora(), v.descripcion(), v.capitalPendiente(), dias, interes, subtotal);
     }
 }

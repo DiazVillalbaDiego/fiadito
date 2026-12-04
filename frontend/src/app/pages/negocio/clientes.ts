@@ -6,11 +6,12 @@ import { API_URL } from '../../core/config';
 import { FechaTrabajoService } from '../../core/fecha-trabajo.service';
 import { ClienteResumen } from '../../core/models';
 import { FechaPipe, MontoPipe, SolesPipe, textoSituacion } from '../../core/formato';
+import { Dni } from '../../shared/dni';
 
 /** Pantalla 12: clientes de la tienda con su deuda, uso del crédito y situación. */
 @Component({
   selector: 'app-clientes',
-  imports: [FormsModule, RouterLink, FechaPipe, MontoPipe, SolesPipe],
+  imports: [FormsModule, RouterLink, FechaPipe, MontoPipe, SolesPipe, Dni],
   template: `
     <header class="titulo">
       <div><h1>Clientes</h1><p>{{ lista().length }} clientes registrados</p></div>
@@ -32,7 +33,7 @@ import { FechaPipe, MontoPipe, SolesPipe, textoSituacion } from '../../core/form
         <tbody>
           @for (c of visibles(); track c.id) {
             <tr [class.baja]="c.estado !== 'ACTIVO'">
-              <td><b>{{ c.nombres }}</b></td><td>{{ c.dni }}</td><td>{{ c.limite | monto }}</td><td>{{ c.deuda | monto }}</td>
+              <td><b>{{ c.nombres }}</b></td><td><app-dni [dni]="c.dni" /></td><td>{{ c.limite | monto }}</td><td>{{ c.deuda | monto }}</td>
               <td><div class="barra"><span [style.width.%]="c.usoPct"></span></div>{{ c.usoPct }}%</td>
               <td>@if (c.proximoPago) { {{ c.proximoPago | fecha }} · {{ c.proximoTotal | soles }} } @else { — }</td>
               <td><span class="chip" [class.mal]="c.situacion === 'EN_MORA'" [class.aviso]="c.situacion === 'POR_VENCER'" [class.ok]="c.situacion === 'AL_DIA' || c.situacion === 'SIN_DEUDA'">{{ situacion(c) }}</span></td>

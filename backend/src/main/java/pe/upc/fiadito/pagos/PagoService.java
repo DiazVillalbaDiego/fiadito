@@ -128,10 +128,10 @@ public class PagoService {
         if (compras.isEmpty() || conCuotas) {
             return null;
         }
-        LocalDate inicio = compras.get(0).getFechaHora().toLocalDate();
+        LocalDate inicio = compras.stream().map(Venta::fechaInicioInteres).min(LocalDate::compareTo).orElseThrow();
         List<Tcea.Flujo> flujos = new ArrayList<>();
         for (Venta v : compras) {
-            flujos.add(new Tcea.Flujo(Fechas.dias360(inicio, v.getFechaHora().toLocalDate()), v.getMontoTotal().negate()));
+            flujos.add(new Tcea.Flujo(Fechas.dias360(inicio, v.fechaInicioInteres()), v.capitalPendiente().negate()));
         }
         LocalDate fechaCobro = fechaReal.isAfter(e.getFechaPago()) ? fechaReal : e.getFechaPago();
         flujos.add(new Tcea.Flujo(Fechas.dias360(inicio, fechaCobro), total));

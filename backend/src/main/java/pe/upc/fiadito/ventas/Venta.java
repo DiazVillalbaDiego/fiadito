@@ -56,6 +56,22 @@ public class Venta {
     @Column(name = "ted_mor", nullable = false, precision = 14, scale = 9)
     private BigDecimal tedMor;
 
+    /** Tasa con la que se hizo la venta, en texto (por ejemplo "TEA 60%"). */
+    @Column(name = "tasa_texto", length = 40)
+    private String tasaTexto;
+
+    /** true si en esta venta se usó una tasa distinta a la pactada con el cliente. */
+    @Column(name = "tasa_especial")
+    private Boolean tasaEspecial;
+
+    /** Capital que falta pagar después de los pagos anticipados (vacío = monto total). */
+    @Column(name = "saldo_capital", precision = 10, scale = 2)
+    private BigDecimal saldoCapital;
+
+    /** Desde esta fecha corre el interés de una compra a fin de mes con pago anticipado. */
+    @Column(name = "fecha_base")
+    private LocalDate fechaBase;
+
     @Column(name = "fecha_corte", nullable = false)
     private LocalDate fechaCorte;
 
@@ -94,6 +110,25 @@ public class Venta {
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("numero")
     private List<Cuota> cuotas = new ArrayList<>();
+
+    @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL)
+    @OrderBy("fechaReal, id")
+    private List<Prepago> prepagos = new ArrayList<>();
+
+    /** Capital que falta pagar (descuenta los pagos anticipados). */
+    public BigDecimal capitalPendiente() {
+        return saldoCapital != null ? saldoCapital : montoTotal;
+    }
+
+    /** Fecha desde la que corre el interés de una compra a fin de mes. */
+    public LocalDate fechaInicioInteres() {
+        return fechaBase != null ? fechaBase : fechaHora.toLocalDate();
+    }
+
+    /** Suma de los pagos anticipados de la venta. */
+    public BigDecimal totalPrepagado() {
+        return prepagos.stream().map(Prepago::getMonto).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 
     /** Texto corto con los ítems de la venta. */
     public String descripcion() {

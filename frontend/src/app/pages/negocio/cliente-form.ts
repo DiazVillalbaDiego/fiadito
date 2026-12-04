@@ -3,29 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { API_URL } from '../../core/config';
-import { ClienteDetalle, ClienteGuardado, ConfigTienda, Parametro } from '../../core/models';
-import { PERIODOS, PctPipe } from '../../core/formato';
+import { ClienteDetalle, ClienteGuardado, Consentimiento, ConfigTienda, Parametro } from '../../core/models';
+import { FechaPipe, PERIODOS, PctPipe, teaDe } from '../../core/formato';
 import { Ayuda } from '../../shared/ayuda';
-
-const DIAS: Record<string, number> = { DIARIA: 1, QUINCENAL: 15, MENSUAL: 30, BIMESTRAL: 60, TRIMESTRAL: 90, CUATRIMESTRAL: 120, SEMESTRAL: 180, ANUAL: 360 };
-
-/** Convierte la tasa pactada a TEA (misma fórmula del backend, solo para avisar en pantalla). */
-function tea(tipo: string, valorPct: number | null, periodo: string, cap: string | null): number | null {
-  if (!valorPct || valorPct <= 0) return null;
-  const v = valorPct / 100;
-  if (tipo === 'NOMINAL') {
-    if (!cap) return null;
-    const m = DIAS[periodo] / DIAS[cap];
-    const n = 360 / DIAS[cap];
-    return Math.pow(1 + v / m, n) - 1;
-  }
-  return Math.pow(1 + v, 360 / DIAS[periodo]) - 1;
-}
 
 /** Pantalla 13: registrar o editar un cliente con sus condiciones de crédito y su consentimiento. */
 @Component({
   selector: 'app-cliente-form',
-  imports: [FormsModule, RouterLink, PctPipe, Ayuda],
+  imports: [FormsModule, RouterLink, FechaPipe, PctPipe, Ayuda],
   template: `
     <header class="titulo"><div><h1>{{ id() ? 'Editar cliente' : 'Registrar cliente' }}</h1><p>Datos generales y condiciones de crédito pactadas</p></div></header>
     @if (guardado(); as g) {
@@ -39,7 +24,12 @@ function tea(tipo: string, valorPct: number | null, periodo: string, cap: string
         <section class="panel">
           <h3>Datos generales</h3>
           <div class="fila">
-            <label>DNI <app-ayuda texto="8 dígitos; único en tu tienda." /><input name="dni" [(ngModel)]="f.dni" maxlength="8" required /></label>
+            <label>DNI <app-ayuda texto="8 dígitos; único en tu tienda. Se oculta para que no se lea en pantalla." />
+              <span class="campo-dni">
+                <input name="dni" [type]="verDni() ? 'text' : 'password'" [(ngModel)]="f.dni" maxlength="8" inputmode="numeric" autocomplete="off" required />
+                <button type="button" class="ojo" (click)="verDni.set(!verDni())" [title]="verDni() ? 'Ocultar DNI' : 'Mostrar DNI'">{{ verDni() ? '🙈' : '👁' }}</button>
+              </span>
+            </label>
             <label>Teléfono <app-ayuda texto="Celular para avisarle su fecha de pago." /><input name="tel" [(ngModel)]="f.telefono" /></label>
           </div>
           <label>Nombres y apellidos <app-ayuda texto="Como figura en su DNI." /><input name="nombres" [(ngModel)]="f.nombres" required /></label>
@@ -50,9 +40,15 @@ function tea(tipo: string, valorPct: number | null, periodo: string, cap: string
               <select name="distrito" [(ngModel)]="f.distrito" required>@for (z of zonas(); track z) { <option [value]="z">{{ z }}</option> }</select>
             </label>
           </div>
-          <h3>Consentimiento (Ley N° 29733)</h3>
-          <label class="check"><input type="checkbox" name="acepta" [(ngModel)]="f.aceptaPolitica" /> He leído y acepto la Política de Seguridad y Privacidad de la Información Personal.</label>
-          <label class="check"><input type="checkbox" name="autoriza" [(ngModel)]="f.autorizaDatos" /> Autorizo el registro y almacenamiento temporal de mis datos personales.</label>
+          <h3>Consentimiento (Ley N° 29733) <app-ayuda texto="Las tres casillas son obligatorias; se guarda la fecha en que se marcó cada una." /></h3>
+          <div class="consentimientos">
+            <label class="check"><input type="checkbox" name="tratamiento" [(ngModel)]="f.aceptaTratamiento" /> Autorizo el tratamiento de mis datos personales para llevar la cuenta de mis compras al crédito.
+              @if (consentimiento()?.tratamiento; as fch) { <small>({{ fch | fecha: true }})</small> }</label>
+            <label class="check"><input type="checkbox" name="confidencialidad" [(ngModel)]="f.aceptaConfidencialidad" /> He leído y acepto la Política de Seguridad y Confidencialidad de la Información Personal.
+              @if (consentimiento()?.confidencialidad; as fch) { <small>({{ fch | fecha: true }})</small> }</label>
+            <label class="check"><input type="checkbox" name="almacenamiento" [(ngModel)]="f.aceptaAlmacenamiento" /> Autorizo el almacenamiento de mis datos mientras tenga crédito en la tienda.
+              @if (consentimiento()?.almacenamiento; as fch) { <small>({{ fch | fecha: true }})</small> }</label>
+          </div>
           <details><summary>Ver política completa →</summary>
             <p class="nota">Fiadito guarda tus datos (nombre, DNI, teléfono, correo y dirección) solo para llevar la cuenta de tus compras al crédito en esta tienda. Nadie fuera de la tienda los ve, viajan cifrados (HTTPS) y puedes pedir que se corrijan o eliminen cuando no tengas deuda (Ley N° 29733 y D.S. N° 016-2024-JUS).</p>
           </details>
@@ -92,7 +88,8 @@ function tea(tipo: string, valorPct: number | null, periodo: string, cap: string
             </div>
           }
           @if (error()) { <div class="alerta error">{{ error() }}</div> }
-          <div class="botones"><a class="btn sec" routerLink="/negocio/clientes">Cancelar</a><button class="btn" [disabled]="guardando()">{{ id() ? 'Guardar cambios' : 'Registrar cliente' }}</button></div>
+          <div class="botones"><a class="btn sec" routerLink="/negocio/clientes">Cancelar</a><button class="btn" [disabled]="guardando() || !consienteTodo()">{{ id() ? 'Guardar cambios' : 'Registrar cliente' }}</button></div>
+          @if (!consienteTodo()) { <p class="nota">Marca las tres casillas de consentimiento para guardar.</p> }
         </section>
       </form>
     }
@@ -109,15 +106,22 @@ export class ClienteForm implements OnInit {
   readonly error = signal('');
   readonly guardando = signal(false);
   readonly guardado = signal<ClienteGuardado | null>(null);
+  readonly consentimiento = signal<Consentimiento | null>(null);
+  readonly verDni = signal(false);
   f = {
-    dni: '', nombres: '', telefono: '', correo: '', direccion: '', distrito: '', aceptaPolitica: false, autorizaDatos: false,
+    dni: '', nombres: '', telefono: '', correo: '', direccion: '', distrito: '',
+    aceptaTratamiento: false, aceptaConfidencialidad: false, aceptaAlmacenamiento: false,
     tipoTasa: 'EFECTIVA', valorTasa: null as number | null, periodoTasa: 'ANUAL', capitalizacion: 'DIARIA',
     tipoTasaMor: 'EFECTIVA', valorTasaMor: 15 as number | null, periodoTasaMor: 'ANUAL', capitalizacionMor: 'DIARIA',
     moneda: 'PEN', limiteCredito: null as number | null, maxMeses: 6, diaCorte: 20, diaPago: 26, crearAcceso: false
   };
 
   teaActual(): number | null {
-    return tea(this.f.tipoTasa, this.f.valorTasa, this.f.periodoTasa, this.f.capitalizacion);
+    return teaDe(this.f.tipoTasa, this.f.valorTasa, this.f.periodoTasa, this.f.capitalizacion);
+  }
+
+  consienteTodo(): boolean {
+    return this.f.aceptaTratamiento && this.f.aceptaConfidencialidad && this.f.aceptaAlmacenamiento;
   }
 
   tope(): number {
@@ -137,9 +141,12 @@ export class ClienteForm implements OnInit {
       if (this.id()) {
         this.http.get<ClienteDetalle>(`${API_URL}/negocio/clientes/${this.id()}`).subscribe((d) => {
           const k = d.condicion;
+          const con = d.consentimiento;
+          this.consentimiento.set(con);
           this.f = {
             dni: d.dni, nombres: d.nombres, telefono: d.telefono ?? '', correo: d.correo ?? '', direccion: d.direccion,
-            distrito: d.distrito, aceptaPolitica: d.aceptaPolitica, autorizaDatos: d.aceptaPolitica,
+            distrito: d.distrito, aceptaTratamiento: !!con.tratamiento, aceptaConfidencialidad: !!con.confidencialidad,
+            aceptaAlmacenamiento: !!con.almacenamiento,
             tipoTasa: k.tipoTasa, valorTasa: +(k.valorTasa * 100).toFixed(7), periodoTasa: k.periodoTasa, capitalizacion: k.capitalizacion ?? 'DIARIA',
             tipoTasaMor: k.tipoTasaMor, valorTasaMor: +(k.valorTasaMor * 100).toFixed(7), periodoTasaMor: k.periodoTasaMor,
             capitalizacionMor: k.capitalizacionMor ?? 'DIARIA', moneda: k.moneda, limiteCredito: k.limiteCredito,

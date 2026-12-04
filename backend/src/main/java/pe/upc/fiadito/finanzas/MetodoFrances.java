@@ -51,13 +51,30 @@ public final class MetodoFrances {
         BigDecimal capital = capitalizarGracia(monto, ted, diasGracia);
         BigDecimal cuota = cuota(capital, tem, n);
 
+        List<Fila> filas = filas(capital, tem, cuota, 1, n, fechaPagoCiclo, diasGracia);
+
+        List<Tcea.Flujo> flujos = new ArrayList<>();
+        flujos.add(new Tcea.Flujo(0, monto.negate()));
+        for (Fila fila : filas) {
+            flujos.add(new Tcea.Flujo(fila.diasDesdeCompra(), fila.cuota()));
+        }
+        return new Resultado(diasGracia, capital, tem, cuota, filas, Tcea.calcular(flujos));
+    }
+
+    /**
+     * Filas del cronograma desde la cuota "desde" hasta la "hasta" con una cuota fija; la última cuota
+     * (o la que deje el saldo en cero) paga todo el saldo que queda. La cuota k vence un mes × k después
+     * de la fecha de pago del ciclo.
+     */
+    public static List<Fila> filas(BigDecimal capital, double tem, BigDecimal cuota, int desde, int hasta,
+                                   LocalDate fechaPagoCiclo, int diasGracia) {
         List<Fila> filas = new ArrayList<>();
         BigDecimal saldo = capital;
-        for (int k = 1; k <= n; k++) {
+        for (int k = desde; k <= hasta && saldo.signum() > 0; k++) {
             BigDecimal interes = Redondeo.montoPorFactor(saldo, tem);
             BigDecimal amortizacion;
             BigDecimal cuotaK;
-            if (k == n) {
+            if (k == hasta || cuota.subtract(interes).compareTo(saldo) >= 0) {
                 amortizacion = saldo;
                 cuotaK = amortizacion.add(interes);
             } else {
@@ -69,12 +86,19 @@ public final class MetodoFrances {
                     saldo, interes, amortizacion, cuotaK, saldoFinal));
             saldo = saldoFinal;
         }
+        return filas;
+    }
 
-        List<Tcea.Flujo> flujos = new ArrayList<>();
-        flujos.add(new Tcea.Flujo(0, monto.negate()));
-        for (Fila fila : filas) {
-            flujos.add(new Tcea.Flujo(fila.diasDesdeCompra(), fila.cuota()));
+    /**
+     * Menor número de cuotas de monto "cuota" que alcanza para pagar el capital:
+     * n = ⌈−ln(1 − C × TEM / R) / ln(1 + TEM)⌉, sin pasar de "maximo".
+     */
+    public static int cuotasNecesarias(BigDecimal capital, double tem, BigDecimal cuota, int maximo) {
+        double x = capital.doubleValue() * tem / cuota.doubleValue();
+        if (x >= 1) {
+            return maximo;
         }
-        return new Resultado(diasGracia, capital, tem, cuota, filas, Tcea.calcular(flujos));
+        int n = (int) Math.ceil(-Math.log(1 - x) / Math.log(1 + tem) - 1e-9);
+        return Math.max(1, Math.min(maximo, n));
     }
 }

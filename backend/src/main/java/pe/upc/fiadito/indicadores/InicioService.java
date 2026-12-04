@@ -12,6 +12,7 @@ import pe.upc.fiadito.pagos.PagoService;
 import pe.upc.fiadito.shared.Estados.EstadoRegistro;
 import pe.upc.fiadito.shared.Estados.EstadoVenta;
 import pe.upc.fiadito.shared.Reloj;
+import pe.upc.fiadito.ventas.PrepagoRepository;
 import pe.upc.fiadito.ventas.Venta;
 import pe.upc.fiadito.ventas.VentaRepository;
 
@@ -30,14 +31,16 @@ public class InicioService {
     private final VentaRepository ventas;
     private final ClienteRepository clientes;
     private final PagoRepository pagos;
+    private final PrepagoRepository prepagos;
     private final PagoService pagoService;
     private final Reloj reloj;
 
     public InicioService(VentaRepository ventas, ClienteRepository clientes, PagoRepository pagos,
-                         PagoService pagoService, Reloj reloj) {
+                         PrepagoRepository prepagos, PagoService pagoService, Reloj reloj) {
         this.ventas = ventas;
         this.clientes = clientes;
         this.pagos = pagos;
+        this.prepagos = prepagos;
         this.pagoService = pagoService;
         this.reloj = reloj;
     }
@@ -74,7 +77,8 @@ public class InicioService {
         double teaProm = activos.stream().mapToDouble(c -> Tasas.anual(c.getCondicion().tasa())).average().orElse(0);
         return new Inicio(fecha, totalFiado, conDeuda, limite, uso, tablero.porCobrar(), tablero.clientesPorCobrar(),
                 tablero.vencido(), tablero.clientesEnMora(), maxDias, morosidad, ventasMes, delMes.size(),
-                pagos.interesesCobrados(idTienda), BigDecimal.valueOf(teaProm).setScale(7, RoundingMode.HALF_UP),
+                pagos.interesesCobrados(idTienda).add(prepagos.interesesCobrados(idTienda)),
+                BigDecimal.valueOf(teaProm).setScale(7, RoundingMode.HALF_UP),
                 proximos, mora);
     }
 }

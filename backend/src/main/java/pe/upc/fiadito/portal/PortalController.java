@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pe.upc.fiadito.clientes.ClienteDtos.ClienteDetalle;
+import pe.upc.fiadito.ventas.VentaDtos;
 import pe.upc.fiadito.ventas.VentaDtos.VentaVista;
 
 import java.time.LocalDate;
@@ -32,6 +33,11 @@ public class PortalController {
     @GetMapping("/cronograma")
     public List<VentaVista> cronograma() {
         return service.cronograma();
+    }
+
+    @GetMapping("/compras")
+    public List<VentaDtos.VentaFila> compras() {
+        return service.compras();
     }
 
     @GetMapping("/historial")

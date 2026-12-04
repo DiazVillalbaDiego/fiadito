@@ -37,6 +37,7 @@ export const routes: Routes = [
           { path: 'clientes/:id/editar', loadComponent: () => import('./pages/negocio/cliente-form').then((m) => m.ClienteForm) },
           { path: 'clientes/:id', loadComponent: () => import('./pages/negocio/cliente-detalle').then((m) => m.ClienteDetallePage) },
           { path: 'nueva-venta', loadComponent: () => import('./pages/negocio/nueva-venta').then((m) => m.NuevaVenta) },
+          { path: 'ventas', loadComponent: () => import('./pages/negocio/ventas').then((m) => m.Ventas) },
           { path: 'ventas/:id', loadComponent: () => import('./pages/negocio/venta-detalle').then((m) => m.VentaDetalle) },
           { path: 'estados-cuenta', loadComponent: () => import('./pages/negocio/estados-cuenta').then((m) => m.EstadosCuenta) },
           { path: 'estados-cuenta/:id', loadComponent: () => import('./pages/negocio/estado-detalle').then((m) => m.EstadoDetallePage) },

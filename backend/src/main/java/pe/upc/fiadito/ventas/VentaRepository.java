@@ -23,10 +23,12 @@ public interface VentaRepository extends JpaRepository<Venta, Long> {
 
     List<Venta> findByClienteIdAndModalidadOrderByFechaHoraDesc(Long idCliente, Modalidad modalidad);
 
-    @Query("select coalesce(sum(v.montoTotal), 0) from Venta v where v.cliente.id = :idCliente and v.estado <> :pagada")
+    List<Venta> findByClienteTiendaIdOrderByFechaHoraDesc(Long idTienda);
+
+    @Query("select coalesce(sum(coalesce(v.saldoCapital, v.montoTotal)), 0) from Venta v where v.cliente.id = :idCliente and v.estado <> :pagada")
     BigDecimal deudaDelCliente(Long idCliente, EstadoVenta pagada);
 
-    @Query("select coalesce(sum(v.montoTotal), 0) from Venta v where v.cliente.tienda.id = :idTienda and v.estado <> :pagada")
+    @Query("select coalesce(sum(coalesce(v.saldoCapital, v.montoTotal)), 0) from Venta v where v.cliente.tienda.id = :idTienda and v.estado <> :pagada")
     BigDecimal deudaDeLaTienda(Long idTienda, EstadoVenta pagada);
 
     @Query("select v from Venta v where v.cliente.tienda.id = :idTienda and v.fechaHora >= :desde and v.fechaHora < :hasta")

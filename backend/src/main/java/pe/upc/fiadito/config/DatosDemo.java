@@ -231,7 +231,7 @@ public class DatosDemo implements ApplicationRunner {
     private static ClienteRequest cliente(String dni, String nombres, String telefono, String correo, String direccion,
                                           String distrito, String tipo, String valor, String capitalizacion, String limite,
                                           int maxMeses, int corte, int pago, boolean acceso) {
-        return new ClienteRequest(dni, nombres, telefono, correo, direccion, distrito, true, true, tipo,
+        return new ClienteRequest(dni, nombres, telefono, correo, direccion, distrito, true, true, true, tipo,
                 new BigDecimal(valor), "ANUAL", capitalizacion, "EFECTIVA", new BigDecimal("0.15"), "ANUAL", null,
                 "PEN", new BigDecimal(limite), maxMeses, corte, null, pago, acceso);
     }
@@ -241,6 +241,7 @@ public class DatosDemo implements ApplicationRunner {
     }
 
     private void venta(Long idCliente, LocalDateTime fecha, String modalidad, Integer cuotas, ItemVenta... lineas) {
-        ventaService.registrar(new VentaRequest(idCliente, new ArrayList<>(List.of(lineas)), modalidad, cuotas, fecha));
+        ventaService.registrar(new VentaRequest(idCliente, new ArrayList<>(List.of(lineas)), modalidad, cuotas, fecha,
+                null, null, null, null));
     }
 }

@@ -10,7 +10,6 @@ import pe.upc.fiadito.estadoscuenta.EstadoCuenta;
 import pe.upc.fiadito.estadoscuenta.EstadoCuentaDtos.EstadoDetalle;
 import pe.upc.fiadito.estadoscuenta.EstadoCuentaRepository;
 import pe.upc.fiadito.estadoscuenta.EstadoCuentaService;
-import pe.upc.fiadito.finanzas.InteresFinDeMes;
 import pe.upc.fiadito.iam.UsuarioActual;
 import pe.upc.fiadito.iam.UsuarioAutenticado;
 import pe.upc.fiadito.pagos.PagoRepository;
@@ -89,8 +88,8 @@ public class PortalService {
                 .orElse(null);
         List<CompraAbierta> abiertas = ventas.findByClienteIdAndModalidadOrderByFechaHoraDesc(c.getId(), Modalidad.FIN_MES).stream()
                 .filter(v -> v.getEstado() == EstadoVenta.PENDIENTE)
-                .map(v -> new CompraAbierta(v.getId(), v.getFechaHora(), v.descripcion(), v.getMontoTotal(), v.getFechaPago(),
-                        InteresFinDeMes.interes(v.getMontoTotal(), v.getTed().doubleValue(), v.getFechaHora().toLocalDate(), v.getFechaPago())))
+                .map(v -> new CompraAbierta(v.getId(), v.getFechaHora(), v.descripcion(), v.capitalPendiente(), v.getFechaPago(),
+                        VentaService.interesPendienteFinMes(v)))
                 .toList();
         return new MiDeuda(c.getTienda().getNombre(), d.condicion().moneda(), d.condicion().limiteCredito(), d.deuda(),
                 d.disponible(), d.condicion().tasaMorTexto(), pendiente, d.situacion(), d.diasMora(), cuota, abiertas);
@@ -111,6 +110,10 @@ public class PortalService {
             movs.add(new Movimiento(v.getFechaHora().toLocalDate(), "COMPRA", "Compra #" + v.getId() + " · " + v.descripcion(),
                     v.getModalidad() == Modalidad.CUOTAS ? v.getNCuotas() + " cuotas" : "Fin de mes", v.getMontoTotal(),
                     v.getEstado().name()));
+            for (Prepago p : v.getPrepagos()) {
+                movs.add(new Movimiento(p.getFechaReal(), "PAGO", "Pago anticipado de la compra #" + v.getId(), null,
+                        p.getMonto(), "PAGADO"));
+            }
         }
         for (EstadoCuenta e : estados.findByClienteIdOrderByFechaCorteDesc(c.getId())) {
             movs.add(new Movimiento(e.getFechaCorte(), "ESTADO_CUENTA", "Estado de cuenta (corte)", null, e.getTotal(),
@@ -121,6 +124,12 @@ public class PortalService {
                 p.getTotal(), p.getDiasMora() > 0 ? "PAGADO CON " + p.getDiasMora() + " DÍAS DE MORA" : "PAGADO")));
         movs.sort(Comparator.comparing(Movimiento::fecha).reversed());
         return movs;
+    }
+
+    /** Compras del cliente con sus ítems, tasa, interés, cuotas y pagos anticipados. */
+    @Transactional(readOnly = true)
+    public List<VentaDtos.VentaFila> compras() {
+        return ventas.findByClienteIdOrderByFechaHoraDesc(miCliente().getId()).stream().map(VentaService::fila).toList();
     }
 
     @Transactional(readOnly = true)

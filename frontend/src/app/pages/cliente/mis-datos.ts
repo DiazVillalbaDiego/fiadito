@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { API_URL } from '../../core/config';
 import { ClienteDetalle } from '../../core/models';
 import { FechaPipe, SolesPipe } from '../../core/formato';
+import { Dni } from '../../shared/dni';
 
 /** Pantalla 24: datos del cliente y condiciones que aceptó (solo consulta). */
 @Component({
   selector: 'app-mis-datos',
-  imports: [RouterLink, FechaPipe, SolesPipe],
+  imports: [RouterLink, FechaPipe, SolesPipe, Dni],
   template: `
     <header class="titulo"><div><h1>Mis datos</h1><p>Lo que la tienda registró y las condiciones que aceptaste</p></div></header>
     @if (d(); as d) {
@@ -16,7 +17,7 @@ import { FechaPipe, SolesPipe } from '../../core/formato';
         <section class="panel">
           <h3>Datos personales</h3>
           <dl class="datos">
-            <dt>Nombres</dt><dd>{{ d.nombres }}</dd><dt>DNI</dt><dd>{{ d.dni }}</dd><dt>Teléfono</dt><dd>{{ d.telefono }}</dd>
+            <dt>Nombres</dt><dd>{{ d.nombres }}</dd><dt>DNI</dt><dd><app-dni [dni]="d.dni" /></dd><dt>Teléfono</dt><dd>{{ d.telefono }}</dd>
             <dt>Correo</dt><dd>{{ d.correo }}</dd><dt>Dirección</dt><dd>{{ d.direccion }}, {{ d.distrito }}</dd>
           </dl>
           <p class="nota">Si algún dato está mal, pídele a la tienda que lo corrija.</p>
@@ -35,7 +36,12 @@ import { FechaPipe, SolesPipe } from '../../core/formato';
             <dt>Fecha de pago</dt><dd>día {{ d.condicion.diaPago }} de cada mes</dd>
           </dl>
           <h3>Privacidad</h3>
-          <p>✓ Aceptaste la Política de Seguridad y Privacidad el {{ d.fechaConsentimiento | fecha: true }}.</p>
+          <dl class="datos">
+            <dt>Tratamiento de datos</dt><dd>{{ d.consentimiento.tratamiento ? '✓ ' + (d.consentimiento.tratamiento | fecha: true) : 'Pendiente' }}</dd>
+            <dt>Seguridad y confidencialidad</dt><dd>{{ d.consentimiento.confidencialidad ? '✓ ' + (d.consentimiento.confidencialidad | fecha: true) : 'Pendiente' }}</dd>
+            <dt>Almacenamiento</dt><dd>{{ d.consentimiento.almacenamiento ? '✓ ' + (d.consentimiento.almacenamiento | fecha: true) : 'Pendiente' }}</dd>
+          </dl>
+          <p class="nota">Registrado en la tienda el {{ d.fechaConsentimiento | fecha: true }} (Ley N° 29733).</p>
         </section>
       </div>
     }
